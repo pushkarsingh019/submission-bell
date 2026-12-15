@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nair lab submission bell</title>
+<meta name="description" content="A research lab's submission bell. Type the paper title and the authors, then hammer the keyboard together until the neuron crosses threshold and the bell rings.">
+<meta name="claude:search" content="A research lab's submission bell. Type the paper title and the authors, then hammer the keyboard together until the neuron crosses threshold and the bell rings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;500;600&family=Source+Code+Pro:wght@400;600&display=swap">
+<style>
+/* layout: giant left-aligned type on a hard-edged grid; the only ornament is the live flow field (the bell) */
+:root{
+  --paper:#0b0b0c; --paper-2:#17171a; --ink:#eee4d8; --ink-2:#a69f93; --line:#2f2d2a;
+  --inv-paper:#eee4d8; --inv-paper-2:#dfd4c5; --inv-ink:#0b0b0c; --inv-ink-2:#4b463e; --inv-line:#cbbfad;
+  --f-display:"Radio Canada Big","Trebuchet MS",sans-serif;
+  --f-mono:"Source Code Pro",ui-monospace,Menlo,Consolas,monospace;
+  --gutter:clamp(1rem,.5rem + 2.5vw,3rem);
+  --t-small:1rem;
+  --t-body:clamp(1.0625rem,1rem + .25vw,1.125rem);
+  --t-lede:clamp(1.125rem,.95rem + .8vw,1.625rem);
+  --t-h2:clamp(2.5rem,1.2rem + 5.4vw,6rem);
+  --t-h1:clamp(2.75rem,1.2rem + 6.6vw,7rem);
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --paper:#ffffff; --paper-2:#f1f2f4; --ink:#0b0b0c; --ink-2:#45484d; --line:#d7d9de;
+    --inv-paper:#0b0b0c; --inv-paper-2:#17171a; --inv-ink:#eee4d8; --inv-ink-2:#a69f93; --inv-line:#2f2d2a;
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --paper:#ffffff; --paper-2:#f1f2f4; --ink:#0b0b0c; --ink-2:#45484d; --line:#d7d9de;
+  --inv-paper:#0b0b0c; --inv-paper-2:#17171a; --inv-ink:#eee4d8; --inv-ink-2:#a69f93; --inv-line:#2f2d2a;
+  color-scheme:light;
+}
+.inv{
+  --paper:var(--inv-paper); --paper-2:var(--inv-paper-2); --ink:var(--inv-ink); --ink-2:var(--inv-ink-2); --line:var(--inv-line);
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+html.locked{overflow:hidden}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-display);font-size:var(--t-body);line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,figure{margin:0}
+img,canvas{display:block;max-width:100%}
+.wrap{padding-left:max(var(--gutter),env(safe-area-inset-left,0px));padding-right:max(var(--gutter),env(safe-area-inset-right,0px))}
+.mono{font-family:var(--f-mono);font-size:.8125rem;letter-spacing:.01em}
+.dim{color:var(--ink-2)}
+.chip{display:inline-block;background:var(--ink);color:var(--paper);padding:0 .35em;transform:skew(-8deg);white-space:nowrap}
+.chip>span{display:inline-block;transform:skew(8deg)}
+
+button{font:inherit;color:inherit;cursor:pointer;border-radius:0}
+.btn{appearance:none;border:2px solid var(--ink);background:var(--ink);color:var(--paper);font-weight:600;font-size:1rem;padding:.95rem 1.6rem;line-height:1.1;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:hover{background:var(--paper);color:var(--ink)}
+.btn.ghost:hover{background:var(--ink);color:var(--paper)}
+.link{appearance:none;border:0;background:none;padding:0;font-family:var(--f-mono);font-size:.8125rem;text-decoration:underline;text-underline-offset:.2em}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* top */
+.top{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding-block:1.25rem}
+.mark{display:flex;align-items:center;gap:.75rem;font-family:var(--f-mono);font-size:.875rem;line-height:1.35}
+.mark img{width:44px;height:44px}
+.mark b{font-weight:600}
+.top-r{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;justify-content:flex-end}
+.live::before{content:"";display:inline-block;width:.5em;height:.5em;margin-right:.5em;background:var(--ink-2)}
+.live.on::before{background:var(--ink)}
+
+
+/* band: arm the bell */
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+main{flex:1;display:flex;flex-direction:column}
+.band{background:var(--paper-2);flex:1;display:flex;align-items:center}
+.band .arm{flex:1}
+.arm{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.6fr) auto;gap:1.25rem 1.5rem;align-items:end;padding-block:1.75rem}
+.field{display:flex;flex-direction:column;gap:.35rem;min-width:0}
+.field label{font-family:var(--f-mono);font-size:.8125rem;color:var(--ink-2)}
+.field input{font:inherit;font-size:1.125rem;font-weight:500;color:var(--ink);background:transparent;border:0;border-bottom:2px solid var(--ink);border-radius:0;padding:.45rem 0;min-width:0;width:100%}
+.field input::placeholder{color:var(--ink-2);opacity:.75;font-weight:400}
+.field input:focus{outline:none;box-shadow:0 2px 0 var(--ink)}
+.arm-go{display:flex;gap:.75rem;flex-wrap:wrap}
+.arm-note{grid-column:1/-1;font-family:var(--f-mono);font-size:.8125rem;margin-top:-.5rem}
+.arm-note:empty{display:none}
+.arm-err{grid-column:1/-1;font-family:var(--f-mono);font-size:.8125rem;min-height:1.2em;margin-top:-.5rem}
+
+footer{border-top:1px solid var(--line);padding-block:1.5rem 2.5rem;font-family:var(--f-mono);font-size:.8125rem;color:var(--ink-2);display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+
+/* stage */
+.stage{position:fixed;inset:0;z-index:50;background:var(--paper);color:var(--ink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:crosshair}
+.stage:focus{outline:none}
+.stage .flow{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+.st-top,.st-main,.st-bottom{position:relative}
+.st-top{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding-block:1.25rem}
+.st-top .top-r button{cursor:pointer}
+.st-main{display:flex;flex-direction:column;justify-content:center;gap:clamp(.75rem,2vh,1.5rem);min-height:0;padding-block:.5rem}
+.st-kicker{font-family:var(--f-mono);font-size:clamp(.8125rem,.7rem + .4vw,1.0625rem)}
+.st-shout{font-size:clamp(3.75rem,1rem + 15.5vw,17rem);font-weight:600;letter-spacing:-.055em;line-height:.82;margin-left:-.04em}
+.st-title{font-size:clamp(1.75rem,var(--ts,6vw),7.5rem);font-weight:600;letter-spacing:-.04em;line-height:1;overflow-wrap:anywhere;text-wrap:balance;max-width:22em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;padding-bottom:.08em}
+.fired .st-title{font-size:clamp(1.125rem,.9rem + 1.3vw,2.25rem);letter-spacing:-.02em;line-height:1.15;-webkit-line-clamp:3;max-width:34em}
+.st-meta{font-size:var(--t-lede);color:var(--ink-2)}
+.lanes{display:flex;flex-wrap:wrap;gap:.6rem .7rem}
+.lanes[hidden],.lane-hint[hidden],.fired .lanes,.fired .lane-hint{display:none}
+.lane{--l:0;position:relative;display:inline-flex;align-items:center;gap:.55em;border:2px solid var(--ink);padding:.4em .45em .55em;font-size:clamp(1.05rem,.8rem + 1.1vw,1.75rem);font-weight:600;letter-spacing:-.02em;line-height:1;cursor:pointer}
+.lane::after{content:"";position:absolute;left:0;bottom:0;height:.28em;width:calc(var(--l)*100%);background:var(--ink)}
+.lane.full{background:var(--ink);color:var(--paper)}
+.lane.empty{opacity:.4}
+.lane kbd{font-family:var(--f-mono);font-size:.8em;font-weight:500;border:2px solid currentColor;min-width:1.9em;height:1.9em;display:inline-grid;place-items:center}
+.lane.hit kbd{transform:scale(1.14)}
+.lane-hint{font-family:var(--f-mono);font-size:clamp(.8125rem,.7rem + .4vw,1.0625rem)}
+.st-strikes{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-family:var(--f-mono);font-size:.875rem}
+.st-strikes i{display:block;width:.6rem;height:2rem;border:2px solid var(--ink)}
+.st-strikes i.hit{background:var(--ink)}
+.st-strikes span{margin-left:0}
+.st-bottom{height:clamp(130px,27vh,280px)}
+.st-bottom canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+.st-hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
+.st-hud .chip{font-size:clamp(1rem,.8rem + .9vw,1.5rem);font-weight:600;padding:.1em .45em}
+.st-read{margin-left:auto;font-family:var(--f-mono);font-size:clamp(.875rem,.7rem + .6vw,1.25rem);font-variant-numeric:tabular-nums;text-align:right}
+.st-thr{position:absolute;right:max(var(--gutter),env(safe-area-inset-right,0px));font-family:var(--f-mono);font-size:.75rem;color:var(--ink-2);transform:translateY(-135%)}
+.stage.pulse .st-hud .chip{transform:skew(-8deg) scale(1.04)}
+.stage.shake{animation:shake .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes shake{0%{transform:translate(0,0)}15%{transform:translate(-10px,6px)}30%{transform:translate(8px,-5px)}50%{transform:translate(-5px,3px)}75%{transform:translate(2px,-1px)}100%{transform:none}}
+.stage.strike .st-shout{animation:ring .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes ring{0%{transform:scale(1.02)}100%{transform:none}}
+
+.toast{position:fixed;left:50%;bottom:max(1.25rem,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--inv-paper);color:var(--inv-ink);font-family:var(--f-mono);font-size:.8125rem;padding:.7rem 1rem;max-width:min(34rem,calc(100vw - 2rem));text-align:center}
+
+@media (max-width:900px){
+  .arm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .arm .f-title,.arm .arm-go{grid-column:1/-1}
+}
+@media (max-width:560px){
+  .arm{grid-template-columns:minmax(0,1fr)}
+  .arm-go .btn{flex:1}
+  .mark{font-size:.75rem}
+}
+@media (prefers-reduced-motion: reduce){
+  .stage.shake,.stage.strike .st-shout{animation:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top wrap">
+  <div class="mark"><img src="logo.webp" alt="" width="44" height="44"><span><b>nair</b>lab<br>[submission bell]</span></div>
+  <div class="top-r">
+    <span class="mono live" id="live">solo</span>
+    <button class="link" id="snd" type="button" aria-pressed="true">sound on</button>
+  </div>
+</header>
+
+<main>
+  <section class="band" aria-label="arm the bell">
+    <form class="wrap arm" id="armForm" novalidate>
+      <div class="field f-title"><label for="fTitle">what's going out?</label><input id="fTitle" name="title" type="text" maxlength="300" autocomplete="off" placeholder="paper title"></div>
+      <div class="field"><label for="fJournal">to which journal?</label><input id="fJournal" name="journal" type="text" maxlength="80" autocomplete="off" placeholder="optional"></div>
+      <div class="field"><label for="fAuthor">authors, commas between</label><input id="fAuthor" name="author" type="text" maxlength="400" autocomplete="off" placeholder="Do, Bryan, Adi"></div>
+      <div class="arm-go"><button class="btn" type="submit" id="armBtn">arm the bell</button><button class="btn ghost" type="button" id="rehearseBtn">rehearse</button></div>
+      <p class="arm-note" id="armNote" aria-live="polite"></p>
+      <p class="arm-err" id="armErr" role="alert"></p>
+    </form>
+  </section>
+
+</main>
+
+<footer class="wrap"><span>nair lab | LKCMedicine, NTU | IMCB A*STAR</span><span>rest −70 mV · threshold −50 mV · tau 1.5 s</span></footer>
+
+<div class="stage" id="stage" tabindex="-1" role="dialog" aria-modal="true" aria-label="the bell" hidden>
+  <canvas class="flow" id="stageFlow" aria-hidden="true"></canvas>
+  <div class="st-top wrap">
+    <div class="mark"><img src="logo.webp" alt="" width="44" height="44"><span><b>nair</b>lab<br>[submission bell]</span></div>
+    <div class="top-r">
+      <button class="link" id="fsBtn" type="button">full screen</button>
+      <button class="btn ghost" id="exitBtn" type="button">stand down</button>
+    </div>
+  </div>
+  <div class="st-main wrap">
+    <p class="st-kicker" id="stKicker"></p>
+    <p class="st-shout" id="stShout" hidden>submitted.</p>
+    <h2 class="st-title" id="stTitle"></h2>
+    <p class="st-meta" id="stMeta"></p>
+    <div class="lanes" id="stLanes" hidden></div>
+    <p class="lane-hint" id="stHint" hidden></p>
+    <div class="st-strikes" id="stStrikes" hidden></div>
+  </div>
+  <div class="st-bottom">
+    <canvas id="trace" aria-hidden="true"></canvas>
+    <span class="st-thr" id="stThr">threshold −50 mV</span>
+    <div class="st-hud wrap">
+      <span class="chip" id="stChip"><span id="stChipText">everyone: mash any key, or tap</span></span>
+      <span class="st-read" id="stRead"></span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s) => document.getElementById(s);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* the neuron: a leaky integrator, in real units */
+/* a paper with N authors needs at least N different keys going at once, each one hit at KEY_SPEED taps a
+   second or faster. any keys will do. every key that is being hit has a level (its recent tap rate against
+   KEY_SPEED); the charge rises in proportion to the Nth best level, a key counts for at most LCAP times
+   KEY_SPEED, and the leak is fast, so the charge only holds while enough keys keep going. with fewer than
+   N fast keys, Vm is held under threshold. a click, a touch or another screen each count as one key. */
+const REST = -70, THR = -50, PEAK = 30, TAU = 1.5, WIN = 700, MAX_NEED = 8;
+const KEY_SPEED = 2.5, TAU_A = 0.6, LGAIN = 1.35, LCAP = 1.3, FAST = 0.8;
+/* "a, b and c" / "a; b & c" -> ['a', 'b', 'c'] */
+const parseAuthors = (v) => String(v || '').split(/[,;&\n]|\s+and\s+/i).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+const mv = (v) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' mV';
+
+/* ---------- flow field: converges on a line attractor, like the lab mark ---------- */
+class Flow {
+  constructor(canvas, density, max) {
+    this.c = canvas; this.x = canvas.getContext('2d'); this.density = density; this.max = max;
+    this.e = 0; this.eT = 0; this.kick = 0; this.snap = 0; this.burst = 0; this.glow = 0; this.base = 0; this.t = 0;
+    this.parts = []; this.w = 0; this.h = 0;
+    this.colors();
+    if (window.ResizeObserver) new ResizeObserver(() => this.resize()).observe(canvas);
+    this.resize();
+  }
+  colors(warm) {
+    const cs = getComputedStyle(this.c);
+    this.ink = cs.getPropertyValue('--ink').trim() || '#eee4d8';
+    this.bg = cs.getPropertyValue('--paper').trim() || '#0b0b0c';
+    this.clear();
+    if (reduce) this.still(); else if (warm !== false) this.warm();
+  }
+  warm() { if (!this.w) return; for (let i = 0; i < 70; i++) this.step(0.033, 0.07, 0.3 + 0.45 * this.e); }
+  resize() {
+    const r = this.c.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    if (Math.abs(r.width - this.w) < 1 && Math.abs(r.height - this.h) < 1) return;
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    this.w = r.width; this.h = r.height;
+    this.c.width = Math.round(r.width * d); this.c.height = Math.round(r.height * d);
+    this.x.setTransform(d, 0, 0, d, 0, 0);
+    const L = Math.hypot(this.w, this.h);
+    this.ux = this.w / L; this.uy = this.h / L; this.nx = -this.uy; this.ny = this.ux;
+    this.S = Math.min(this.w, this.h);
+    const n = clamp(Math.round(this.w * this.h / this.density), 140, this.max);
+    this.parts = [];
+    for (let i = 0; i < n; i++) this.parts.push(this.spawn({}));
+    this.clear();
+    if (reduce) this.still(); else this.warm();
+  }
+  spawn(p) { p.x = Math.random() * this.w; p.y = Math.random() * this.h; p.age = 0; p.life = 2.5 + Math.random() * 6; return p; }
+  clear() { if (!this.w) return; const x = this.x; x.globalAlpha = 1; x.fillStyle = this.bg; x.fillRect(0, 0, this.w, this.h); }
+  fire() { this.snap = 1; this.burst = 1; this.glow = 1; this.base = 0.3; }
+  ring() { this.kick = 1; this.glow = Math.max(this.glow, 0.8); }
+  calm() { this.snap = 0; this.burst = 0; this.kick = 0; this.glow = 0; this.base = 0; this.e = 0; this.eT = 0; }
+  step(dt, fade, alpha) {
+    const x = this.x, w = this.w, h = this.h, S = this.S;
+    if (!w) return;
+    this.t += dt;
+    this.e += (this.eT - this.e) * Math.min(1, dt * 6);
+    this.kick *= Math.exp(-dt * 5); this.snap *= Math.exp(-dt * 1.3); this.burst *= Math.exp(-dt * 2.6); this.glow *= Math.exp(-dt * 1.1);
+    const e = this.e, sp = S * (0.05 + 0.3 * e), t = this.t;
+    if (fade > 0) { x.globalAlpha = fade; x.fillStyle = this.bg; x.fillRect(0, 0, w, h); }
+    x.globalAlpha = alpha; x.strokeStyle = this.ink; x.lineWidth = 1; x.lineCap = 'round';
+    x.beginPath();
+    const ux = this.ux, uy = this.uy, nx = this.nx, ny = this.ny, cx = w / 2, cy = h / 2;
+    for (let i = 0; i < this.parts.length; i++) {
+      const p = this.parts[i];
+      const dx = p.x - cx, dy = p.y - cy;
+      const d = (dx * nx + dy * ny) / S, s = (dx * ux + dy * uy) / S;
+      const side = d >= 0 ? 1 : -1;
+      const wob = Math.sin(p.x * 0.006 + t * 0.25) + Math.cos(p.y * 0.007 - t * 0.2);
+      const vn = -Math.tanh(d * 2.4) * (1 + 7 * this.snap) + this.kick * side * 3.2;
+      const vt = side * (0.8 + 0.3 * wob) * (1 - 0.8 * this.snap) + this.burst * (s >= 0 ? 1 : -1) * 5;
+      const x2 = p.x + (vn * nx + vt * ux) * sp * dt, y2 = p.y + (vn * ny + vt * uy) * sp * dt;
+      x.moveTo(p.x, p.y); x.lineTo(x2, y2);
+      p.x = x2; p.y = y2; p.age += dt;
+      if (p.age > p.life || x2 < -20 || y2 < -20 || x2 > w + 20 || y2 > h + 20) this.spawn(p);
+    }
+    x.stroke();
+    const g = Math.max(this.glow, this.base);
+    if (g > 0.01) { x.globalAlpha = Math.min(1, g); x.lineWidth = 1 + 3 * this.glow; x.beginPath(); x.moveTo(0, 0); x.lineTo(w, h); x.stroke(); }
+    x.globalAlpha = 1;
+  }
+  frame(dt) { if (reduce) return; this.step(dt, 0.07, 0.3 + 0.45 * this.e); }
+  still() { if (!this.w) return; this.clear(); const e = this.e; this.e = this.eT = 0.5; for (let i = 0; i < 90; i++) this.step(0.05, 0, 0.1); this.e = this.eT = e; }
+}
+
+/* ---------- membrane trace ---------- */
+class Trace {
+  constructor(canvas, label) { this.c = canvas; this.x = canvas.getContext('2d'); this.label = label; this.buf = []; this.w = 0; this.h = 0; this.span = 7000; }
+  colors() { const cs = getComputedStyle(this.c); this.ink = cs.getPropertyValue('--ink').trim() || '#eee4d8'; this.dim = cs.getPropertyValue('--ink-2').trim() || '#a69f93'; }
+  resize() {
+    const r = this.c.getBoundingClientRect(); if (r.width < 2) return;
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    this.w = r.width; this.h = r.height; this.c.width = Math.round(r.width * d); this.c.height = Math.round(r.height * d);
+    this.x.setTransform(d, 0, 0, d, 0, 0);
+    this.label.style.top = this.y(THR) + 'px';
+  }
+  y(v) { const top = 46, bot = 14; return top + (1 - (v + 85) / 125) * (this.h - top - bot); }
+  reset() { this.buf = []; }
+  push(now, v) { this.buf.push(now, v); while (this.buf.length > 2 && now - this.buf[0] > this.span + 400) this.buf.splice(0, 2); }
+  draw(now) {
+    const x = this.x, w = this.w, h = this.h; if (!w) return;
+    x.clearRect(0, 0, w, h);
+    const yt = this.y(THR);
+    x.strokeStyle = this.dim; x.lineWidth = 1; x.setLineDash([6, 6]); x.beginPath(); x.moveTo(0, yt); x.lineTo(w, yt); x.stroke(); x.setLineDash([]);
+    const b = this.buf; if (b.length < 4) return;
+    const head = w * 0.86;
+    x.strokeStyle = this.ink; x.lineWidth = 2.5; x.lineJoin = 'round'; x.beginPath();
+    for (let i = 0; i < b.length; i += 2) { const px = head - (now - b[i]) / this.span * head, py = this.y(b[i + 1]); if (i === 0) x.moveTo(px, py); else x.lineTo(px, py); }
+    x.stroke();
+    x.fillStyle = this.ink; x.beginPath(); x.arc(head, this.y(b[b.length - 1]), 5, 0, Math.PI * 2); x.fill();
+  }
+}
+
+/* ---------- sound: a synthesized bell, pitched for laptop and projector speakers ---------- */
+let AC = null, bus = null, out = null, muted = false, lastBlip = 0;
+function audio() {
+  try {
+    if (!AC) {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      AC = new C(); bus = AC.createDynamicsCompressor(); bus.threshold.value = -12; bus.ratio.value = 5;
+      out = AC.createGain(); out.gain.value = muted ? 0 : 0.95; bus.connect(out); out.connect(AC.destination);
+    }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  } catch (e) { return null; }
+}
+const audioLive = () => !!AC && AC.state === 'running' && !muted;
+function blip(f) {
+  if (!AC || AC.state !== 'running') return;
+  const t = AC.currentTime; if (t - lastBlip < 0.035) return; lastBlip = t;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(440 + f * 760, t); o.frequency.exponentialRampToValueAtTime(300 + f * 520, t + 0.06);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+  o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.09);
+}
+/* partials of a church bell around a C5 strike note: hum, prime, tierce, quint, nominal and above */
+const PARTIALS = [[0.5, 0.22, 5.2], [1, 0.5, 4.0], [1.003, 0.25, 4.0], [1.2, 0.32, 3.0], [1.5, 0.16, 2.2], [2, 0.34, 2.0], [2.51, 0.12, 1.4], [3, 0.14, 1.1], [4.1, 0.08, 0.7]];
+function bell(when, vel) {
+  if (!AC) return;
+  const f0 = 523.25;
+  const g0 = AC.createGain(); g0.gain.value = vel; g0.connect(bus);
+  for (const [r, a, d] of PARTIALS) {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.value = f0 * r;
+    g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(a, when + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, when + d);
+    o.connect(g); g.connect(g0); o.start(when); o.stop(when + d + 0.05);
+  }
+  const len = Math.floor(AC.sampleRate * 0.05), buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const n = AC.createBufferSource(), bp = AC.createBiquadFilter(), ng = AC.createGain();
+  n.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.8; ng.gain.value = 0.5;
+  n.connect(bp); bp.connect(ng); ng.connect(g0); n.start(when);
+}
+
+/* ---------- small helpers ---------- */
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 5200); }
+const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+function cleanBell(a, id) {
+  if (!a || typeof a !== 'object') return null;
+  const title = str(a.title, 300); if (!title) return null;
+  const at = Number(a.at), n = Math.round(Number(a.n));
+  return { id: str(id != null ? id : a.id, 64), title, journal: str(a.journal, 80), author: str(a.author, 400), at: isFinite(at) ? at : 0, n: isFinite(n) ? clamp(n, 1, 99) : 1, rehearsal: a.rehearsal === true };
+}
+const fmtTime = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------- the stage ---------- */
+const stage = $('stage');
+const S = { open: false, role: 'host', bell: null, phase: 'idle', vm: REST, target: REST, tappers: new Map(), slots: [], slotEls: [], lv: '', need: 1, on: 0, bud: 1, lastTap: 0, firedAt: 0, strikeAt: 0, timers: [], pending: 0, soundPending: false, lastRead: 0 };
+const celebrated = new Set(), dismissed = new Set();
+let room = null, peers = [], warned = false, stageFlow = null, trace = null;
+const frac = () => clamp((S.vm - REST) / (THR - REST), 0, 1);
+
+const keyLabel = (who) => (who.startsWith('key:Key') ? who.slice(7) : who.startsWith('key:Digit') ? who.slice(9) : who === 'key:Space' ? 'space' : who === 'pointer' ? 'tap' : who.startsWith('key:') ? who.slice(4, 9).toLowerCase() : 'far');
+const keyLevel = (c, now) => Math.min(1, c.a * Math.exp(-(now - c.tA) / 1000 / TAU_A) / (KEY_SPEED * TAU_A));
+/* the keys being hit right now, best first */
+function ranked(now) {
+  const out = [];
+  for (const [who, c] of S.tappers) { if (now - c.last > 5000) { S.tappers.delete(who); continue; } if (now - c.last < WIN) out.push({ label: keyLabel(who), lvl: keyLevel(c, now) }); }
+  return out.sort((x, y) => y.lvl - x.lvl);
+}
+function drawSlots() {
+  const box = $('stLanes'); box.textContent = ''; S.slotEls = [];
+  for (let i = 0; i < S.need; i++) { const c = el('span', 'lane'); c.append(el('kbd', null, '')); S.slotEls.push(c); box.append(c); }
+  box.hidden = $('stHint').hidden = false;
+}
+function paintSlots(now) {
+  const N = S.need;
+  if (S.role === 'host') S.slots = ranked(now).slice(0, N);
+  else S.slots = S.lv ? S.lv.split(',').slice(0, N).map((x) => { const q = x.split(':'); return { label: q[0], lvl: clamp((Number(q[1]) || 0) / 9, 0, 1) }; }) : [];
+  let fast = 0;
+  S.slotEls.forEach((c, i) => {
+    const k = S.slots[i], lvl = k ? k.lvl : 0, isFast = lvl >= FAST;
+    if (isFast) fast++;
+    c.firstChild.textContent = k ? k.label : '';
+    c.style.setProperty('--l', Math.min(1, lvl / FAST).toFixed(2)); c.classList.toggle('full', isFast); c.classList.toggle('empty', !k);
+  });
+  S.on = fast;
+  $('stHint').textContent = N === 1 ? (fast ? 'that is it. keep going.' : 'mash any key, or tap. fast.')
+    : fast >= N ? 'all ' + N + ' keys going. keep at it.'
+    : S.slots.length ? fast + ' of ' + N + ' keys fast enough. ' + (S.slots.length < N ? (N - S.slots.length) + ' more ' + (N - S.slots.length === 1 ? 'key' : 'keys') + ' needed.' : 'faster.')
+    : N + ' authors: at least ' + N + ' keys, each hit fast, all at once.';
+}
+function setChip(text) { if (text) { $('stChipText').textContent = text; $('stChip').hidden = false; } else $('stChip').hidden = true; }
+
+function openStage(role, bell) {
+  S.open = true; S.role = role; S.bell = bell; S.phase = 'charging'; S.vm = S.target = REST; S.tappers.clear(); S.slots = []; S.lv = ''; S.need = clamp(Math.round(bell.need) || parseAuthors(bell.author).length || 1, 1, MAX_NEED); S.on = 0; S.bud = S.need; S.lastTap = performance.now(); S.pending = 0; S.soundPending = false;
+  S.timers.forEach(clearTimeout); S.timers = [];
+  stage.classList.remove('inv', 'fired', 'shake', 'strike'); stage.hidden = false; document.documentElement.classList.add('locked');
+  $('stShout').hidden = true; $('stStrikes').hidden = true; $('stThr').hidden = false;
+  $('stTitle').textContent = bell.title;
+  const len = bell.title.length;
+  $('stTitle').style.setProperty('--ts', len <= 36 ? '8vw' : len <= 70 ? '6vw' : len <= 120 ? '4.6vw' : len <= 180 ? '3.6vw' : '3vw');
+  $('stMeta').textContent = [bell.journal, bell.author].filter(Boolean).join(' · ');
+  $('stMeta').hidden = !$('stMeta').textContent;
+  drawSlots(); paintSlots(performance.now());
+  $('stKicker').textContent = bell.rehearsal ? 'rehearsal' : 'going out';
+  $('exitBtn').textContent = role === 'host' ? 'stand down' : 'leave';
+  $('fsBtn').hidden = !document.documentElement.requestFullscreen;
+  setChip('');
+  stageFlow.calm(); stageFlow.colors(); stageFlow.resize(); trace.colors(); trace.resize(); trace.reset();
+  try { stage.focus({ preventScroll: true }); } catch (e) {}
+  if (role === 'host') hostPresence();
+}
+
+function closeStage() {
+  if (!S.open) return;
+  const wasHost = S.role === 'host', fired = S.phase !== 'charging', b = S.bell;
+  S.open = false; S.phase = 'idle'; S.timers.forEach(clearTimeout); S.timers = [];
+  if (b) dismissed.add(b.id);
+  stage.hidden = true; document.documentElement.classList.remove('locked');
+  if (wasHost && room) room.presence({ armed: null, phase: null, vm: null }).catch(() => {});
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  if (fired && b && !b.rehearsal && wasHost) $('armForm').reset();
+}
+
+function hostPresence() {
+  if (!room || !S.open || S.role !== 'host') return;
+  const b = S.bell;
+  room.presence({ armed: { id: b.id, title: b.title, journal: b.journal, author: b.author, n: b.n, rehearsal: b.rehearsal }, phase: S.phase === 'charging' ? 'charging' : 'fired', vm: Math.round(S.vm * 10) / 10, on: S.on, need: S.need, lv: S.slots.map((k) => k.label + ':' + Math.round(k.lvl * 9)).join(',') }).catch(() => {});
+}
+
+function addCharge(k, who) {
+  if (S.phase !== 'charging') return;
+  const now = performance.now(), N = S.need;
+  let c = S.tappers.get(who);
+  if (!c) { c = { a: 0, tA: now, last: now, bud: 1.5, tB: now }; S.tappers.set(who, c); }
+  c.a = c.a * Math.exp(-(now - c.tA) / 1000 / TAU_A) + k; c.tA = now; c.last = now;
+  c.bud = Math.min(1.5, c.bud + (now - c.tB) / 1000 * KEY_SPEED * LCAP); c.tB = now;
+  S.bud = Math.min(N, S.bud + (now - S.lastTap) / 1000 * KEY_SPEED * LCAP * N); S.lastTap = now;
+  const eff = Math.min(k, c.bud, S.bud); c.bud -= eff; S.bud -= eff;
+  const r = ranked(now), top = r.slice(0, N);
+  let fast = 0, credit = 0; for (const x of top) { if (x.lvl >= FAST) fast++; credit += Math.min(1, x.lvl / FAST); }
+  const w = Math.min(1, top[top.length - 1].lvl / FAST);
+  S.vm += eff * w * (THR - REST) * LGAIN / (KEY_SPEED * LCAP * N * TAU);
+  if (fast < N) S.vm = Math.min(S.vm, REST + (THR - REST) * 0.8 * credit / N);
+  blip(frac());
+  if (fast >= N && S.vm >= THR) fire();
+}
+
+function pulse() { stage.classList.add('pulse'); setTimeout(() => stage.classList.remove('pulse'), 70); }
+
+function tap(who) {
+  if (!S.open) return;
+  audio();
+  if (S.phase === 'charging') {
+    pulse();
+    if (S.role === 'host') addCharge(1, who || 'pointer');
+    else { S.pending++; S.vm = Math.min(THR - 0.5, S.vm + 0.8); blip(frac()); }
+  } else if (S.soundPending) { S.soundPending = false; setChip(''); playBells(Math.max(0, (performance.now() - S.firedAt) / 1000)); }
+}
+
+function fire() {
+  if (S.phase !== 'charging') return;
+  const b = S.bell; b.at = Date.now();
+  celebrate(); hostPresence();
+}
+
+/* like a current step in a patch-clamp recording: once it fires, the neuron is held depolarised at HOLD
+   and spikes rapidly for as long as the step lasts, every spike a bell strike, then drops back to rest.
+   STRIKES are the spike times in seconds; the rate adapts a little, as real neurons do. */
+const HOLD = -42;
+const STRIKES = (() => { const a = []; let t = 0, gap = 0.2; for (let i = 0; i < 32; i++) { a.push(t); t += gap; gap *= 1.018; } return a; })();
+const RING_FOR = STRIKES[STRIKES.length - 1] + 0.35;
+/* schedules the strikes still to come, 'since' seconds after the neuron fired */
+function playBells(since) {
+  const a = audio(); if (!a || a.state !== 'running') return false;
+  let any = false;
+  STRIKES.forEach((at, i) => { if (at >= since) { any = true; bell(a.currentTime + 0.03 + at - since, i === STRIKES.length - 1 ? 0.9 : 0.55 - 0.15 * i / STRIKES.length); } });
+  if (!any) bell(a.currentTime + 0.03, 0.6);
+  return true;
+}
+
+function celebrate() {
+  const b = S.bell; S.phase = 'fired'; S.firedAt = performance.now(); S.strikeAt = 0; celebrated.add(b.id);
+  stage.classList.add('inv', 'fired', 'shake'); setTimeout(() => stage.classList.remove('shake'), 520);
+  stageFlow.colors(false); stageFlow.fire(); trace.colors();
+  $('stShout').hidden = false; $('stThr').hidden = true;
+  $('stMeta').textContent = [b.journal, b.author].filter(Boolean).join(' · '); $('stMeta').hidden = !$('stMeta').textContent;
+  $('stKicker').textContent = b.rehearsal ? 'rehearsal' : 'out the door at ' + fmtTime(b.at || Date.now());
+  $('exitBtn').textContent = 'done';
+  const box = $('stStrikes'); box.textContent = ''; box.hidden = false;
+  const lab = el('span', null, 'held above threshold. firing.'); box.append(lab);
+  const sounded = !muted && playBells(0);
+  if (!sounded && !muted) { S.soundPending = true; setChip('tap for the bell'); } else setChip('');
+  STRIKES.forEach((at) => S.timers.push(setTimeout(() => {
+    S.strikeAt = performance.now(); stageFlow.ring();
+    stage.classList.remove('strike'); void stage.offsetWidth; stage.classList.add('strike');
+  }, 30 + at * 1000)));
+  S.timers.push(setTimeout(() => { S.phase = 'done'; lab.textContent = b.rehearsal ? 'that was the rehearsal.' : 'it is out of our hands now.'; if (S.role === 'host') hostPresence(); }, 30 + RING_FOR * 1000 + 900));
+}
+
+function onPeers(ch) {
+  peers = ch.peers || [];
+  const live = $('live'); live.textContent = peers.length > 1 ? peers.length + ' screens here' : 'live, just this screen'; live.classList.add('on');
+  let host = null, a = null;
+  for (const p of peers) { if (p.sameTab || p.kind !== 'viewer') continue; const c = cleanBell(p.presence && p.presence.armed); if (c && c.id) { host = p; a = c; break; } }
+  if (S.open && S.role === 'host') return;
+  if (!host) { if (S.open && S.role === 'follower' && S.phase === 'charging') { closeStage(); toast('the bell was stood down.'); } return; }
+  if (dismissed.has(a.id)) return;
+  const fired = host.presence.phase === 'fired';
+  if (!S.open) { if (fired) { if (celebrated.has(a.id)) return; openStage('follower', a); celebrate(); } else openStage('follower', a); return; }
+  if (S.bell.id !== a.id) return;
+  if (S.role === 'witness') return;
+  if (fired && S.phase === 'charging') { S.bell.n = a.n; celebrate(); }
+  else if (S.phase === 'charging' && typeof host.presence.vm === 'number') S.target = clamp(host.presence.vm, -80, THR);
+  if (S.phase === 'charging') { const nd = clamp(Math.round(Number(host.presence.need)) || 1, 1, MAX_NEED); S.lv = typeof host.presence.lv === 'string' ? host.presence.lv : ''; if (nd !== S.need) { S.need = nd; drawSlots(); } }
+}
+
+/* ---------- wiring ---------- */
+function arm(rehearsal) {
+  const title = str($('fTitle').value, 300);
+  if (!title && !rehearsal) { $('armErr').textContent = 'give the paper a title first.'; $('fTitle').focus(); return; }
+  $('armErr').textContent = '';
+  audio();
+  const names = parseAuthors($('fAuthor').value);
+  const bell = { id: newId(), title: title || 'a paper that does not exist yet', journal: str($('fJournal').value, 80), author: str(names.join(', '), 400), at: 0, n: 1, rehearsal, need: clamp(names.length, 1, MAX_NEED) };
+  if (rehearsal && !title && !names.length) { bell.journal = 'journal of dry runs'; bell.author = 'everyone'; }
+  openStage('host', bell);
+}
+$('armForm').addEventListener('submit', (e) => { e.preventDefault(); arm(false); });
+$('rehearseBtn').addEventListener('click', () => arm(true));
+$('fTitle').addEventListener('input', () => { $('armErr').textContent = ''; });
+function authorNote() {
+  const n = parseAuthors($('fAuthor').value).length, need = Math.min(n, MAX_NEED);
+  $('armNote').textContent = n === 0 ? '' : n === 1 ? '1 author. one fast key rings this one.' : n + ' authors. at least ' + need + ' keys have to be going at once, each hit a few times a second, or it will not ring.' + (n > MAX_NEED ? ' (' + MAX_NEED + ' is as many as fit on one keyboard.)' : '');
+}
+$('fAuthor').addEventListener('input', authorNote);
+$('armForm').addEventListener('reset', () => setTimeout(authorNote, 0));
+$('exitBtn').addEventListener('click', () => closeStage());
+$('fsBtn').addEventListener('click', () => { try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) {} });
+$('snd').addEventListener('click', () => { muted = !muted; if (out) out.gain.value = muted ? 0 : 0.95; $('snd').textContent = muted ? 'sound off' : 'sound on'; $('snd').setAttribute('aria-pressed', String(!muted)); if (!muted) audio(); });
+stage.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button')) return; e.preventDefault();
+
+  tap();
+});
+window.addEventListener('keydown', (e) => {
+  if (!S.open) return;
+  if (e.metaKey || e.key === 'Shift' || e.key === 'Meta' || e.key === 'Control' || e.key === 'Alt' || /^F\d+$/.test(e.key)) return;
+  /* while charging every key is a tap, Esc and Tab included, so a stray key cannot stand the bell down */
+  if (S.phase === 'charging') {
+    e.preventDefault(); if (e.repeat) return;
+    tap('key:' + (e.code || e.key));
+  }
+  else if (e.key === 'Escape' || (e.key === 'Enter' && S.phase === 'done')) { e.preventDefault(); closeStage(); }
+  else if (S.soundPending && !e.repeat) tap();
+});
+window.addEventListener('resize', () => { if (S.open) { stageFlow.resize(); trace.resize(); } });
+
+/* followers batch their taps so the room is not flooded */
+setInterval(() => {
+  if (!S.open || S.phase !== 'charging') return;
+  if (S.role === 'host') { hostPresence(); return; }
+  if (S.role === 'follower' && S.pending && room) {
+    const k = Math.min(8, S.pending); S.pending = 0;
+    room.emit('tap', { id: S.bell.id, k }).catch((err) => { if (err && err.code === 'not_permitted' && !warned) { warned = true; toast('your taps cannot reach the bell yet: this page needs to be shared with you as a contributor.'); } });
+  }
+}, 150);
+
+stageFlow = new Flow($('stageFlow'), 1000, 2200);
+trace = new Trace($('trace'), $('stThr'));
+const recolor = () => { if (S.open) { stageFlow.colors(false); trace.colors(); } };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
+new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.open) trace.resize(); });
+
+let last = performance.now();
+function frame() {
+  const now = performance.now();
+  const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
+  if (S.open) {
+    if (S.phase === 'charging') {
+      if (S.role === 'host') { S.vm += (REST - S.vm) * (1 - Math.exp(-dt / TAU)); }
+      else { S.target += (REST - S.target) * (1 - Math.exp(-dt / (TAU * 3))); S.vm += (S.target - S.vm) * Math.min(1, dt * 10); }
+      stageFlow.eT = frac(); paintSlots(now);
+      if (now - S.lastRead > 90) { S.lastRead = now; $('stRead').textContent = 'Vm ' + mv(S.vm) + (S.need > 1 ? ' · ' + Math.min(S.on, S.need) + ' of ' + S.need + ' keys' : ''); }
+    } else {
+      /* the step holds Vm at HOLD with a spike at every strike; when the step ends it relaxes to rest */
+      const t = Math.max(0, (now - S.firedAt) / 1000), ts = Math.max(0, (now - (S.strikeAt || S.firedAt)) / 1000), stepOn = t < RING_FOR;
+      S.vm = !stepOn ? REST + (HOLD - REST) * Math.exp(-(t - RING_FOR) / 0.15) : ts < 0.03 ? PEAK : ts < 0.07 ? PEAK + (-56 - PEAK) * ((ts - 0.03) / 0.04) : HOLD + (-56 - HOLD) * Math.exp(-(ts - 0.07) / 0.04);
+      stageFlow.eT = stepOn ? 0.85 : 0.3;
+      if (now - S.lastRead > 90) { S.lastRead = now; $('stRead').textContent = 'Vm ' + mv(S.vm) + (stepOn ? ' · I +200 pA' : ' · I 0 pA'); }
+    }
+    trace.push(now, S.vm); stageFlow.frame(dt); trace.draw(now);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+
+/* other open screens follow the bell when the page is opened where a live room is available */
+const cl = window.claude;
+if (cl && typeof cl.use === 'function') {
+  cl.use('room').then((r) => {
+    if (!r) return; room = r;
+    r.onPeers(onPeers, () => { room = null; const live = $('live'); live.textContent = 'solo'; live.classList.remove('on'); });
+    r.on('tap', (m) => {
+      if (!S.open || S.role !== 'host' || S.phase !== 'charging' || m.sameTab) return;
+      const d = m.data; if (!d || typeof d !== 'object' || d.id !== S.bell.id) return;
+      const k = clamp(Math.round(Number(d.k)) || 0, 0, 8); if (k) addCharge(k, m.peer);
+    }, () => {});
+  }, () => {});
+}
+})();
+</script>
+</body>
+</html>
