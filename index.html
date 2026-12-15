@@ -114,6 +114,16 @@ footer{border-top:1px solid var(--line);padding-block:1.5rem 2.5rem;font-family:
 .st-strikes i{display:block;width:.6rem;height:2rem;border:2px solid var(--ink)}
 .st-strikes i.hit{background:var(--ink)}
 .st-strikes span{margin-left:0}
+.cam{position:absolute;z-index:2;margin:0;right:max(var(--gutter),env(safe-area-inset-right,0px));top:0;width:clamp(7rem,13vw,12rem)}
+.cam[hidden],.cam [hidden]{display:none}
+.cam video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--ink);border:2px solid var(--ink);transform:scaleX(-1)}
+.cam img{display:block;width:100%;height:auto;background:var(--ink);border:.45rem solid var(--ink)}
+.cam figcaption{margin-top:.5rem;font-family:var(--f-mono);font-size:.75rem;display:flex;justify-content:space-between;gap:.25rem .75rem;flex-wrap:wrap}
+.cam button{cursor:pointer}
+.stage:not(.fired) .cam figcaption{position:absolute;left:0;bottom:0;margin:0;padding:.15rem .4rem;background:var(--ink);color:var(--paper)}
+.cam-on:not(.fired) .st-title,.cam-on:not(.fired) .st-kicker{margin-right:clamp(8rem,15vw,13.5rem)}
+.fired .cam{top:50%;width:clamp(10rem,20vw,19rem);transform:translateY(-50%) rotate(2.5deg)}
+@media (max-width:700px){.cam{width:28vw}.fired .cam{top:auto;bottom:0;width:44vw;transform:rotate(2.5deg)}}
 .st-bottom{height:clamp(130px,27vh,280px)}
 .st-bottom canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none}
 .st-hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
@@ -148,6 +158,7 @@ footer{border-top:1px solid var(--line);padding-block:1.5rem 2.5rem;font-family:
   <div class="mark"><img src="logo.webp" alt="" width="44" height="44"><span><b>nair</b>lab<br>[submission bell]</span></div>
   <div class="top-r">
     <span class="mono live" id="live">solo</span>
+    <button class="link" id="camBtn" type="button" aria-pressed="true">photo on</button>
     <button class="link" id="snd" type="button" aria-pressed="true">sound on</button>
   </div>
 </header>
@@ -185,6 +196,11 @@ footer{border-top:1px solid var(--line);padding-block:1.5rem 2.5rem;font-family:
     <div class="lanes" id="stLanes" hidden></div>
     <p class="lane-hint" id="stHint" hidden></p>
     <div class="st-strikes" id="stStrikes" hidden></div>
+    <figure class="cam" id="cam" hidden>
+      <video id="camVid" playsinline muted hidden></video>
+      <img id="camShot" alt="the photo taken as the neuron crossed threshold" hidden>
+      <figcaption><span id="camCap"></span><button class="link" id="camSave" type="button" hidden>save photo</button></figcaption>
+    </figure>
   </div>
   <div class="st-bottom">
     <canvas id="trace" aria-hidden="true"></canvas>
@@ -414,7 +430,7 @@ function setChip(text) { if (text) { $('stChipText').textContent = text; $('stCh
 
 function openStage(role, bell) {
   S.open = true; S.role = role; S.bell = bell; S.phase = 'charging'; S.vm = S.target = REST; S.tappers.clear(); S.slots = []; S.lv = ''; S.need = clamp(Math.round(bell.need) || parseAuthors(bell.author).length || 1, 1, MAX_NEED); S.on = 0; S.bud = S.need; S.lastTap = performance.now(); S.pending = 0; S.soundPending = false;
-  S.timers.forEach(clearTimeout); S.timers = [];
+  S.timers.forEach(clearTimeout); S.timers = []; camReset();
   stage.classList.remove('inv', 'fired', 'shake', 'strike'); stage.hidden = false; document.documentElement.classList.add('locked');
   $('stShout').hidden = true; $('stStrikes').hidden = true; $('stThr').hidden = false;
   $('stTitle').textContent = bell.title;
@@ -437,7 +453,7 @@ function closeStage() {
   const wasHost = S.role === 'host', fired = S.phase !== 'charging', b = S.bell;
   S.open = false; S.phase = 'idle'; S.timers.forEach(clearTimeout); S.timers = [];
   if (b) dismissed.add(b.id);
-  stage.hidden = true; document.documentElement.classList.remove('locked');
+  stage.hidden = true; document.documentElement.classList.remove('locked'); camReset();
   if (wasHost && room) room.presence({ armed: null, phase: null, vm: null }).catch(() => {});
   if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
   if (fired && b && !b.rehearsal && wasHost) $('armForm').reset();
@@ -482,7 +498,7 @@ function tap(who) {
 function fire() {
   if (S.phase !== 'charging') return;
   const b = S.bell; b.at = Date.now();
-  celebrate(); hostPresence();
+  camSnap(); celebrate(); hostPresence();
 }
 
 /* like a current step in a patch-clamp recording: once it fires, the neuron is held depolarised at HOLD
@@ -536,6 +552,78 @@ function onPeers(ch) {
   if (S.phase === 'charging') { const nd = clamp(Math.round(Number(host.presence.need)) || 1, 1, MAX_NEED); S.lv = typeof host.presence.lv === 'string' ? host.presence.lv : ''; if (nd !== S.need) { S.need = nd; drawSlots(); } }
 }
 
+/* ---------- the photo: the camera warms up while the bell charges and one frame is kept at threshold.
+   it stays in this browser; nothing is uploaded. ---------- */
+let camOn = true; try { camOn = localStorage.getItem('nairlab-bell-photo') !== 'off'; } catch (e) {}
+const cam = { stream: null, shot: null };
+function camStop() { if (cam.stream) { cam.stream.getTracks().forEach((t) => t.stop()); cam.stream = null; } const v = $('camVid'); v.srcObject = null; v.hidden = true; }
+function camReset() { camStop(); cam.shot = null; $('cam').hidden = true; $('stage').classList.remove('cam-on'); $('camShot').hidden = true; $('camSave').hidden = true; $('camShot').removeAttribute('src'); }
+function camStart() {
+  if (!camOn || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const id = S.bell.id;
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then((st) => {
+    if (!S.open || S.bell.id !== id || S.phase !== 'charging') { st.getTracks().forEach((t) => t.stop()); return; }
+    cam.stream = st; const v = $('camVid'); v.srcObject = st; v.hidden = false;
+    $('camCap').textContent = 'photo at threshold'; $('cam').hidden = false; stage.classList.add('cam-on');
+    const pl = v.play(); if (pl && pl.catch) pl.catch(() => {});
+  }, () => { if (S.open && S.bell.id === id) toast('no camera available, so no photo this time.'); });
+}
+function camSnap() {
+  const v = $('camVid');
+  if (!cam.stream || v.readyState < 2 || !v.videoWidth) { camStop(); $('cam').hidden = true; return; }
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+  camStop();
+  const b = S.bell; cam.shot = keepsake(c, b);
+  const img = $('camShot'); img.src = c.toDataURL('image/jpeg', 0.88); img.hidden = false;
+  $('camCap').textContent = 'at threshold, ' + fmtTime(b.at); $('camSave').hidden = false; $('cam').hidden = false;
+  if (!b.rehearsal) setTimeout(() => { if (S.open && S.bell === b) camSave(); }, 700);
+}
+const fitLine = (x, t, w) => { if (x.measureText(t).width <= w) return t; while (t.length > 1 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+function wrapLines(x, text, w, max) {
+  const words = text.split(' '), lines = []; let cur = '';
+  for (let i = 0; i < words.length; i++) {
+    const next = cur ? cur + ' ' + words[i] : words[i];
+    if (x.measureText(next).width <= w || !cur) { cur = next; continue; }
+    if (lines.length === max - 1) { cur = fitLine(x, cur + ' ' + words.slice(i).join(' '), w); i = words.length; break; }
+    lines.push(cur); cur = words[i];
+  }
+  lines.push(fitLine(x, cur, w)); return lines;
+}
+/* the keepsake: the photo with a caption band in the page's own type */
+function keepsake(photo, b) {
+  const W = 1800, ph = Math.round(W * photo.height / photo.width), pad = 64, band = 330;
+  const c = document.createElement('canvas'); c.width = W; c.height = ph + band;
+  const x = c.getContext('2d'), disp = '"Radio Canada Big", system-ui, sans-serif', mono = '"Source Code Pro", ui-monospace, monospace';
+  const sp = (v) => { try { x.letterSpacing = v; } catch (e) {} };
+  x.fillStyle = '#0b0b0c'; x.fillRect(0, 0, W, c.height); x.drawImage(photo, 0, 0, W, ph);
+  x.fillStyle = '#eee4d8'; x.textBaseline = 'alphabetic';
+  sp('-7px'); x.font = '600 150px ' + disp; x.fillText('submitted.', pad - 8, ph + 186);
+  const tx = pad + x.measureText('submitted.').width + 72, tw = W - tx - pad;
+  const when = new Date(b.at || Date.now()), day = when.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
+  sp('0px'); x.font = '400 26px ' + mono; x.globalAlpha = 0.8;
+  x.fillText((b.rehearsal ? 'rehearsal · ' : '') + 'crossed threshold ' + fmtTime(when.getTime()) + ' · ' + day, pad, ph + 252);
+  x.globalAlpha = 1; sp('-1.5px'); x.font = '600 46px ' + disp;
+  let y = ph + 96; for (const l of wrapLines(x, b.title, tw, 2)) { x.fillText(l, tx, y); y += 56; }
+  sp('0px'); x.font = '400 26px ' + mono; x.globalAlpha = 0.8; y += 2;
+  for (const l of [b.author, b.journal, 'nair lab [submission bell]'].filter(Boolean)) { x.fillText(fitLine(x, l, tw), tx, y); y += 38; }
+  x.globalAlpha = 1;
+  return c;
+}
+function camSave() {
+  if (!cam.shot) return;
+  const b = S.bell, d = new Date(b.at || Date.now()), p2 = (n) => String(n).padStart(2, '0');
+  const slug = b.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'paper';
+  const name = 'submitted-' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '-' + slug + '.jpg';
+  cam.shot.toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }, 'image/jpeg', 0.92);
+}
+function camLabel() { $('camBtn').textContent = camOn ? 'photo on' : 'photo off'; $('camBtn').setAttribute('aria-pressed', String(camOn)); }
+$('camBtn').addEventListener('click', () => { camOn = !camOn; try { localStorage.setItem('nairlab-bell-photo', camOn ? 'on' : 'off'); } catch (e) {} camLabel(); });
+$('camSave').addEventListener('click', camSave);
+camLabel();
+
 /* ---------- wiring ---------- */
 function arm(rehearsal) {
   const title = str($('fTitle').value, 300);
@@ -545,7 +633,7 @@ function arm(rehearsal) {
   const names = parseAuthors($('fAuthor').value);
   const bell = { id: newId(), title: title || 'a paper that does not exist yet', journal: str($('fJournal').value, 80), author: str(names.join(', '), 400), at: 0, n: 1, rehearsal, need: clamp(names.length, 1, MAX_NEED) };
   if (rehearsal && !title && !names.length) { bell.journal = 'journal of dry runs'; bell.author = 'everyone'; }
-  openStage('host', bell);
+  openStage('host', bell); camStart();
 }
 $('armForm').addEventListener('submit', (e) => { e.preventDefault(); arm(false); });
 $('rehearseBtn').addEventListener('click', () => arm(true));
