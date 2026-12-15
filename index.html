@@ -89,7 +89,7 @@ main{flex:1;display:flex;flex-direction:column}
 footer{border-top:1px solid var(--line);padding-block:1.5rem 2.5rem;font-family:var(--f-mono);font-size:.8125rem;color:var(--ink-2);display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 
 /* stage */
-.stage{position:fixed;inset:0;z-index:50;background:var(--paper);color:var(--ink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:crosshair}
+.stage{--pw:clamp(11rem,min(21vw,36vh),24rem);position:fixed;inset:0;z-index:50;background:var(--paper);color:var(--ink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:crosshair}
 .stage:focus{outline:none}
 .stage .flow{position:absolute;inset:0;width:100%;height:100%;max-width:none}
 .st-top,.st-main,.st-bottom{position:relative}
@@ -117,13 +117,14 @@ footer{border-top:1px solid var(--line);padding-block:1.5rem 2.5rem;font-family:
 .cam{position:absolute;z-index:2;margin:0;right:max(var(--gutter),env(safe-area-inset-right,0px));top:0;width:clamp(7rem,13vw,12rem)}
 .cam[hidden],.cam [hidden]{display:none}
 .cam video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--ink);border:2px solid var(--ink);transform:scaleX(-1)}
-.cam img{display:block;width:100%;height:auto;background:var(--ink);border:.45rem solid var(--ink)}
+.cam img{display:block;width:100%;height:auto;background:var(--ink);border:2px solid var(--ink)}
 .cam figcaption{margin-top:.5rem;font-family:var(--f-mono);font-size:.75rem;display:flex;justify-content:space-between;gap:.25rem .75rem;flex-wrap:wrap}
 .cam button{cursor:pointer}
 .stage:not(.fired) .cam figcaption{position:absolute;left:0;bottom:0;margin:0;padding:.15rem .4rem;background:var(--ink);color:var(--paper)}
 .cam-on:not(.fired) .st-title,.cam-on:not(.fired) .st-kicker{margin-right:clamp(8rem,15vw,13.5rem)}
-.fired .cam{top:50%;width:clamp(10rem,20vw,19rem);transform:translateY(-50%) rotate(2.5deg)}
-@media (max-width:700px){.cam{width:28vw}.fired .cam{top:auto;bottom:0;width:44vw;transform:rotate(2.5deg)}}
+.fired .cam{top:auto;bottom:.5rem;width:var(--pw);transform:rotate(2.5deg)}
+.fired.cam-on .st-title,.fired.cam-on .st-meta,.fired.cam-on .st-strikes{margin-right:calc(var(--pw) + 1.25rem)}
+@media (max-width:700px){.stage{--pw:44vw}.cam{width:28vw}.fired .cam{bottom:0}}
 .st-bottom{height:clamp(130px,27vh,280px)}
 .st-bottom canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none}
 .st-hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
@@ -199,7 +200,7 @@ footer{border-top:1px solid var(--line);padding-block:1.5rem 2.5rem;font-family:
     <figure class="cam" id="cam" hidden>
       <video id="camVid" playsinline muted hidden></video>
       <img id="camShot" alt="the photo taken as the neuron crossed threshold" hidden>
-      <figcaption><span id="camCap"></span><button class="link" id="camSave" type="button" hidden>save photo</button></figcaption>
+      <figcaption><span id="camCap"></span><button class="link" id="camSave" type="button" hidden>save postcard</button></figcaption>
     </figure>
   </div>
   <div class="st-bottom">
@@ -391,7 +392,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 /* ---------- the stage ---------- */
 const stage = $('stage');
-const S = { open: false, role: 'host', bell: null, phase: 'idle', vm: REST, target: REST, tappers: new Map(), slots: [], slotEls: [], lv: '', need: 1, on: 0, bud: 1, lastTap: 0, firedAt: 0, strikeAt: 0, timers: [], pending: 0, soundPending: false, lastRead: 0 };
+const S = { open: false, role: 'host', bell: null, phase: 'idle', vm: REST, target: REST, tappers: new Map(), rec: { vm: [], taps: [] }, slots: [], slotEls: [], lv: '', need: 1, on: 0, bud: 1, lastTap: 0, firedAt: 0, strikeAt: 0, timers: [], pending: 0, soundPending: false, lastRead: 0 };
 const celebrated = new Set(), dismissed = new Set();
 let room = null, peers = [], warned = false, stageFlow = null, trace = null;
 const frac = () => clamp((S.vm - REST) / (THR - REST), 0, 1);
@@ -429,7 +430,7 @@ function paintSlots(now) {
 function setChip(text) { if (text) { $('stChipText').textContent = text; $('stChip').hidden = false; } else $('stChip').hidden = true; }
 
 function openStage(role, bell) {
-  S.open = true; S.role = role; S.bell = bell; S.phase = 'charging'; S.vm = S.target = REST; S.tappers.clear(); S.slots = []; S.lv = ''; S.need = clamp(Math.round(bell.need) || parseAuthors(bell.author).length || 1, 1, MAX_NEED); S.on = 0; S.bud = S.need; S.lastTap = performance.now(); S.pending = 0; S.soundPending = false;
+  S.open = true; S.role = role; S.bell = bell; S.phase = 'charging'; S.vm = S.target = REST; S.tappers.clear(); S.rec = { vm: [], taps: [] }; S.slots = []; S.lv = ''; S.need = clamp(Math.round(bell.need) || parseAuthors(bell.author).length || 1, 1, MAX_NEED); S.on = 0; S.bud = S.need; S.lastTap = performance.now(); S.pending = 0; S.soundPending = false;
   S.timers.forEach(clearTimeout); S.timers = []; camReset();
   stage.classList.remove('inv', 'fired', 'shake', 'strike'); stage.hidden = false; document.documentElement.classList.add('locked');
   $('stShout').hidden = true; $('stStrikes').hidden = true; $('stThr').hidden = false;
@@ -471,6 +472,7 @@ function addCharge(k, who) {
   let c = S.tappers.get(who);
   if (!c) { c = { a: 0, tA: now, last: now, bud: 1.5, tB: now }; S.tappers.set(who, c); }
   c.a = c.a * Math.exp(-(now - c.tA) / 1000 / TAU_A) + k; c.tA = now; c.last = now;
+  if (S.rec.taps.length < 4000) S.rec.taps.push([now, keyLabel(who)]);
   c.bud = Math.min(1.5, c.bud + (now - c.tB) / 1000 * KEY_SPEED * LCAP); c.tB = now;
   S.bud = Math.min(N, S.bud + (now - S.lastTap) / 1000 * KEY_SPEED * LCAP * N); S.lastTap = now;
   const eff = Math.min(k, c.bud, S.bud); c.bud -= eff; S.bud -= eff;
@@ -571,13 +573,20 @@ function camStart() {
 }
 function camSnap() {
   const v = $('camVid');
-  if (!cam.stream || v.readyState < 2 || !v.videoWidth) { camStop(); $('cam').hidden = true; return; }
+  if (!cam.stream || v.readyState < 2 || !v.videoWidth) { camStop(); $('cam').hidden = true; stage.classList.remove('cam-on'); return; }
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
   camStop();
-  const b = S.bell; cam.shot = keepsake(c, b);
-  const img = $('camShot'); img.src = c.toDataURL('image/jpeg', 0.88); img.hidden = false;
-  $('camCap').textContent = 'at threshold, ' + fmtTime(b.at); $('camSave').hidden = false; $('cam').hidden = false;
-  camSave();
+  const b = S.bell, rec = { vm: S.rec.vm.slice(), taps: S.rec.taps.slice(), fireAt: performance.now(), need: S.need };
+  const img = $('camShot'); img.src = c.toDataURL('image/jpeg', 0.8); img.hidden = false;
+  $('camCap').textContent = 'at threshold, ' + fmtTime(b.at); $('cam').hidden = false;
+  /* the card is drawn a beat after the spike so the screen does not stutter at the moment itself */
+  setTimeout(() => {
+    if (S.bell !== b) return;
+    try { cam.shot = postcard(c, b, rec); } catch (e) { cam.shot = c; }
+    if (!S.open) return;
+    img.src = cam.shot.toDataURL('image/jpeg', 0.85); $('camSave').hidden = false;
+    camSave();
+  }, 60);
 }
 const fitLine = (x, t, w) => { if (x.measureText(t).width <= w) return t; while (t.length > 1 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; };
 function wrapLines(x, text, w, max) {
@@ -590,23 +599,121 @@ function wrapLines(x, text, w, max) {
   }
   lines.push(fitLine(x, cur, w)); return lines;
 }
-/* the keepsake: the photo with a caption band in the page's own type */
-function keepsake(photo, b) {
-  const W = 1800, ph = Math.round(W * photo.height / photo.width), pad = 64, band = 330;
-  const c = document.createElement('canvas'); c.width = W; c.height = ph + band;
+const logoImg = new Image(); logoImg.src = 'logo.webp';
+
+/* ---------- the postcard ----------
+   front and back on one face: the photo on the left; on the right the back of a postcard, addressed to the
+   journal, with a stamp and a postmark carrying the date; underneath, the day and the time to the
+   millisecond, and "fig. 1": the real recording of this bell, every key press as a raster and the membrane
+   potential climbing to threshold, with the photo marked at the spike. */
+function postcard(photo, b, rec) {
+  const W = 2400, H = 1600, M = 72, INK = '#0b0b0c', CREAM = '#eee4d8';
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'), disp = '"Radio Canada Big", system-ui, sans-serif', mono = '"Source Code Pro", ui-monospace, monospace';
-  const sp = (v) => { try { x.letterSpacing = v; } catch (e) {} };
-  x.fillStyle = '#0b0b0c'; x.fillRect(0, 0, W, c.height); x.drawImage(photo, 0, 0, W, ph);
-  x.fillStyle = '#eee4d8'; x.textBaseline = 'alphabetic';
-  sp('-7px'); x.font = '600 150px ' + disp; x.fillText('submitted.', pad - 8, ph + 186);
-  const tx = pad + x.measureText('submitted.').width + 72, tw = W - tx - pad;
-  const when = new Date(b.at || Date.now()), day = when.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
-  sp('0px'); x.font = '400 26px ' + mono; x.globalAlpha = 0.8;
-  x.fillText((b.rehearsal ? 'rehearsal · ' : '') + 'crossed threshold ' + fmtTime(when.getTime()) + ' · ' + day, pad, ph + 252);
-  x.globalAlpha = 1; sp('-1.5px'); x.font = '600 46px ' + disp;
-  let y = ph + 96; for (const l of wrapLines(x, b.title, tw, 2)) { x.fillText(l, tx, y); y += 56; }
-  sp('0px'); x.font = '400 26px ' + mono; x.globalAlpha = 0.8; y += 2;
-  for (const l of [b.author, b.journal, 'nair lab [submission bell]'].filter(Boolean)) { x.fillText(fitLine(x, l, tw), tx, y); y += 38; }
+  const sp = (v) => { try { x.letterSpacing = v + 'px'; } catch (e) {} };
+  const type = (font, spacing, alpha) => { x.font = font; sp(spacing || 0); x.globalAlpha = alpha == null ? 1 : alpha; };
+  const when = new Date(b.at || Date.now()), p2 = (n) => String(n).padStart(2, '0');
+  const weekday = when.toLocaleDateString('en-GB', { weekday: 'long' }).toLowerCase();
+  const longDate = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).toLowerCase();
+  const stampTime = p2(when.getHours()) + ':' + p2(when.getMinutes()) + ':' + p2(when.getSeconds()) + '.' + String(when.getMilliseconds()).padStart(3, '0');
+  let tz = ''; try { tz = new Intl.DateTimeFormat('en-GB', { timeZoneName: 'short' }).formatToParts(when).find((q) => q.type === 'timeZoneName').value; } catch (e) {}
+  const x1 = W - M;
+
+  x.fillStyle = INK; x.fillRect(0, 0, W, H);
+  x.fillStyle = CREAM; x.strokeStyle = CREAM; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.lineCap = 'butt';
+
+  /* ---- the photo, whole, never cropped ---- */
+  type('600 44px ' + disp, -1.5);
+  const chip = b.rehearsal ? 'a rehearsal. nothing was sent.' : 'it is out of our hands now.', cw = x.measureText(chip).width + 56;
+  const asp = photo.width / photo.height, phH = Math.min(900, 1480 / asp), phW = phH * asp, phB = M + phH, boxW = Math.max(phW, cw + 40); /* a tall phone photo still leaves room for the chip */
+  x.drawImage(photo, M, M, phW, phH);
+  /* the chip from the page, straddling the photo's lower edge */
+  x.save(); x.translate(M + 34, phB - 40); x.transform(1, 0, -0.14, 1, 0, 0); x.fillStyle = CREAM; x.fillRect(0, 0, cw, 76); x.restore();
+  x.fillStyle = INK; x.fillText(chip, M + 34 + 22, phB - 40 + 53); x.fillStyle = CREAM;
+  type('400 22px ' + mono, 0, 0.7);
+  const plate = ['plate 1 | the authors, the instant Vm crossed −50 mV.', 'plate 1 | the authors, at threshold.', 'plate 1 | at threshold.', 'plate 1'].find((q) => x.measureText(q).width <= boxW - cw - 64);
+  if (plate) x.fillText(plate, M + 34 + cw + 30, phB + 40);
+
+  /* ---- the back of the card ---- */
+  const colX = M + boxW + 88, colW = x1 - colX, divX = M + boxW + 44;
+  x.globalAlpha = 0.35; x.fillRect(divX, M, 2, 950 - M); x.globalAlpha = 1;
+  type('600 26px ' + mono, 7); x.fillText('POST CARD', colX, M + 26);
+  type('400 21px ' + mono, 0, 0.7); x.fillText('nair lab [submission bell]', colX, M + 62);
+  /* stamp */
+  const sw = 196, sh = 248, sx = x1 - sw, sy = M;
+  x.save(); x.translate(sx + sw / 2, sy + sh / 2); x.rotate(-0.045); x.translate(-sw / 2, -sh / 2); x.globalAlpha = 1;
+  x.fillStyle = CREAM; x.fillRect(0, 0, sw, sh); x.fillStyle = INK;
+  for (let i = 0; i <= 8; i++) { for (const yy of [0, sh]) { x.beginPath(); x.arc(i * sw / 8, yy, 8.5, 0, 7); x.fill(); } }
+  for (let i = 0; i <= 10; i++) { for (const xx of [0, sw]) { x.beginPath(); x.arc(xx, i * sh / 10, 8.5, 0, 7); x.fill(); } }
+  x.fillRect(20, 20, sw - 40, sw - 40);
+  if (logoImg.complete && logoImg.naturalWidth) x.drawImage(logoImg, 24, 24, sw - 48, sw - 48);
+  type('600 30px ' + disp, -1); x.fillText(b.rehearsal ? '0 papers' : '1 paper', 20, sh - 30);
+  type('600 13px ' + mono, 1); x.fillText('FIRST CLASS', 20, sh - 13);
+  x.restore();
+  /* postmark, inked over whatever lies under it */
+  const pmx = sx - 96, pmy = sy + 170, R = 108;
+  x.save(); x.globalCompositeOperation = 'difference'; x.fillStyle = CREAM; x.strokeStyle = CREAM; x.translate(pmx, pmy); x.rotate(-0.2);
+  x.lineWidth = 5; x.beginPath(); x.arc(0, 0, R, 0, 7); x.stroke(); x.lineWidth = 3; x.beginPath(); x.arc(0, 0, R - 36, 0, 7); x.stroke();
+  const arc = (text, r, top) => { x.textAlign = 'center'; x.textBaseline = 'middle'; const n = text.length, span = Math.min(2.5, n * 0.19); for (let i = 0; i < n; i++) { const t = n === 1 ? 0 : i / (n - 1) - 0.5, a = top ? -Math.PI / 2 + t * span : Math.PI / 2 - t * span; x.save(); x.translate(r * Math.cos(a), r * Math.sin(a)); x.rotate(top ? a + Math.PI / 2 : a - Math.PI / 2); x.fillText(text[i], 0, 0); x.restore(); } };
+  type('600 23px ' + mono, 0); arc('NAIR LAB', R - 18, true); arc(b.rehearsal ? 'REHEARSAL' : 'SUBMITTED', R - 18, false);
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  type('600 34px ' + disp, -0.5); x.fillText(when.getDate() + ' ' + when.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase(), 0, -6);
+  type('600 22px ' + mono, 0); x.fillText(String(when.getFullYear()), 0, 22); x.fillText(p2(when.getHours()) + ':' + p2(when.getMinutes()), 0, 50);
+  x.lineWidth = 4; for (let k = -2; k <= 2; k++) { x.beginPath(); for (let i = 0; i <= 60; i++) { const xx = R + 14 + i * 4.6, yy = k * 26 + Math.sin(i / 60 * Math.PI * 5) * 7; if (i) x.lineTo(xx, yy); else x.moveTo(xx, yy); } x.stroke(); }
+  x.restore(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = CREAM; x.strokeStyle = CREAM;
+
+  /* address side: to the journal, re the paper, from the authors */
+  const blocks = [['to', b.journal || 'the editors', 62, 3], ['re', b.title, 42, 5], ['from', b.author || 'the lab', 34, 3]];
+  let scale = 1, laid = null;
+  for (let tries = 0; tries < 6; tries++) {
+    let y = M + 372; laid = [];
+    for (const [lab, text, size, max] of blocks) {
+      const fs = Math.round(size * scale); type('600 ' + fs + 'px ' + disp, -fs * 0.03);
+      const lines = wrapLines(x, text, colW, max); laid.push({ lab, lines, fs, y }); y += 34 + lines.length * fs * 1.14 + 40;
+    }
+    if (y - 40 <= 956) break; scale *= 0.9;
+  }
+  for (const q of laid) {
+    type('600 20px ' + mono, 3, 0.7); x.fillText(q.lab.toUpperCase(), colX, q.y);
+    type('600 ' + q.fs + 'px ' + disp, -q.fs * 0.03); let yy = q.y + 16 + q.fs; for (const l of q.lines) { x.fillText(l, colX, yy); yy += q.fs * 1.14; }
+    x.globalAlpha = 0.35; x.fillRect(colX, yy - q.fs * 1.14 + 22, colW, 2); x.globalAlpha = 1;
+  }
+
+  /* ---- the word, the day, the time ---- */
+  type('600 236px ' + disp, -11); x.fillText(b.rehearsal ? 'rehearsed.' : 'submitted.', M - 12, 1218);
+  x.textAlign = 'right';
+  type('600 118px ' + disp, -5); x.fillText(weekday, x1 + 4, 1128);
+  type('400 34px ' + mono, 0, 0.85); x.fillText(longDate, x1, 1178);
+  type('600 34px ' + mono, 0); x.fillText(stampTime + (tz ? ' ' + tz : ''), x1, 1222);
+  x.textAlign = 'left';
+
+  /* ---- fig. 1: the recording ---- */
+  const taps = rec.taps, fire = rec.fireAt;
+  let runStart = fire; for (let i = taps.length - 1; i >= 0; i--) { if (runStart - taps[i][0] > 2000) break; runStart = taps[i][0]; }
+  const t0 = Math.max(runStart - 450, fire - 9000), tEnd = fire + Math.max(560, (fire - t0) * 0.25), gx = M + 104, gw = x1 - gx, X = (t) => gx + (t - t0) / (tEnd - t0) * gw;
+  const inRun = taps.filter((q) => q[0] >= t0), counts = new Map(); for (const q of inRun) counts.set(q[1], (counts.get(q[1]) || 0) + 1);
+  const keys = [...counts].sort((a, d) => d[1] - a[1]).map((q) => q[0]), rows = keys.slice(0, 8), rowH = 18, rY = 1258;
+  rows.forEach((k, i) => {
+    const more = i === 7 && keys.length > 8, y = rY + i * rowH;
+    type('600 16px ' + mono, 0, 0.8); x.textAlign = 'right'; x.fillText(more ? '+' + (keys.length - 7) : String(k).toUpperCase(), gx - 14, y + 14); x.textAlign = 'left'; x.globalAlpha = 1;
+    for (const q of inRun) { if (more ? rows.indexOf(q[1]) > -1 && rows.indexOf(q[1]) < 7 : q[1] !== k) continue; x.fillRect(X(q[0]) - 2, y + 1, 4, rowH - 5); }
+  });
+  const vB = 1502, vT = 1384, pxmv = (vB - vT) / 36, Y = (v) => (v <= -38 ? vB - (v + 74) * pxmv : vT - (v + 38) * (vT - rY - 4) / 68); /* the axis is squeezed above −38 mV so whole spikes fit */
+  x.save(); x.setLineDash([10, 9]); x.lineWidth = 2; x.globalAlpha = 0.6; x.beginPath(); x.moveTo(gx, Y(THR)); x.lineTo(x1, Y(THR)); x.stroke(); x.restore();
+  type('600 15px ' + mono, 0, 0.8); x.textAlign = 'right'; x.fillText('−50 mV', gx - 14, Y(THR) + 5); x.fillText('−70', gx - 14, Y(REST) + 5); x.textAlign = 'left'; x.globalAlpha = 1;
+  x.save(); x.beginPath(); x.rect(gx, rY - 2, gw, vB - rY + 12); x.clip(); x.lineWidth = 4; x.beginPath();
+  let started = false; for (const q of rec.vm) { if (q[0] < t0 || q[0] > fire) continue; if (started) x.lineTo(X(q[0]), Y(q[1])); else { x.moveTo(X(q[0]), Y(q[1])); started = true; } }
+  if (!started) x.moveTo(X(t0), Y(REST));
+  for (let t = 0; t <= tEnd - fire; t += 4) { let ts = t; for (const st of STRIKES) { if (st * 1000 <= t) ts = t - st * 1000; else break; } ts /= 1000; const v = ts < 0.03 ? PEAK : ts < 0.07 ? PEAK + (-56 - PEAK) * ((ts - 0.03) / 0.04) : HOLD + (-56 - HOLD) * Math.exp(-(ts - 0.07) / 0.04); x.lineTo(X(fire + t), Y(v)); }
+  x.stroke(); x.restore();
+  /* the photo, marked at the spike */
+  x.globalAlpha = 0.55; x.fillRect(X(fire) - 1, rY - 24, 2, vB - rY + 24); x.globalAlpha = 1;
+  type('600 16px ' + mono, 1); x.textAlign = 'right'; x.fillText('PHOTO', X(fire) - 12, rY - 10); x.textAlign = 'left';
+  /* scale bar and legend */
+  const sec = gw / ((tEnd - t0) / 1000); x.fillRect(gx, vB + 8, sec, 4); type('600 16px ' + mono, 0, 0.8); x.fillText('1 s', gx + sec + 12, vB + 15); x.globalAlpha = 1;
+  const secs = Math.max(0, (fire - runStart) / 1000).toFixed(1);
+  type('400 21px ' + mono, 0, 0.72);
+  x.fillText(fitLine(x, 'fig. 1 | every key press (top) and the membrane potential (bottom), as recorded. ' + keys.length + (keys.length === 1 ? ' key, ' : ' keys, ') + inRun.length + ' taps, ' + secs + ' s from first tap to threshold' + (rec.need > 1 ? ', ' + rec.need + ' authors needed' : '') + '.', x1 - M), M, 1548);
   x.globalAlpha = 1;
   return c;
 }
@@ -614,7 +721,7 @@ function camSave() {
   if (!cam.shot) return;
   const b = S.bell, d = new Date(b.at || Date.now()), p2 = (n) => String(n).padStart(2, '0');
   const slug = b.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'paper';
-  const name = 'submitted-' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '-' + slug + '.jpg';
+  const name = (b.rehearsal ? 'rehearsal-' : 'submitted-') + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '-' + slug + '.jpg';
   cam.shot.toBlob((blob) => {
     if (!blob) return;
     const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -689,7 +796,7 @@ function frame() {
   const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
   if (S.open) {
     if (S.phase === 'charging') {
-      if (S.role === 'host') { S.vm += (REST - S.vm) * (1 - Math.exp(-dt / TAU)); }
+      if (S.role === 'host') { S.vm += (REST - S.vm) * (1 - Math.exp(-dt / TAU)); const rv = S.rec.vm; rv.push([now, S.vm]); while (rv.length && now - rv[0][0] > 14000) rv.shift(); }
       else { S.target += (REST - S.target) * (1 - Math.exp(-dt / (TAU * 3))); S.vm += (S.target - S.vm) * Math.min(1, dt * 10); }
       stageFlow.eT = frac(); paintSlots(now);
       if (now - S.lastRead > 90) { S.lastRead = now; $('stRead').textContent = 'Vm ' + mv(S.vm) + (S.need > 1 ? ' · ' + Math.min(S.on, S.need) + ' of ' + S.need + ' keys' : ''); }
