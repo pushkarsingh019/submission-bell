@@ -554,6 +554,7 @@ function onPeers(ch) {
 
 /* ---------- the photo: the camera warms up while the bell charges and one frame is kept at threshold.
    it stays in this browser; nothing is uploaded. ---------- */
+try { localStorage.removeItem('nairlab-bell-v1'); } catch (e) {} /* older versions kept a list of past bells here */
 let camOn = true; try { camOn = localStorage.getItem('nairlab-bell-photo') !== 'off'; } catch (e) {}
 const cam = { stream: null, shot: null };
 function camStop() { if (cam.stream) { cam.stream.getTracks().forEach((t) => t.stop()); cam.stream = null; } const v = $('camVid'); v.srcObject = null; v.hidden = true; }
@@ -576,7 +577,7 @@ function camSnap() {
   const b = S.bell; cam.shot = keepsake(c, b);
   const img = $('camShot'); img.src = c.toDataURL('image/jpeg', 0.88); img.hidden = false;
   $('camCap').textContent = 'at threshold, ' + fmtTime(b.at); $('camSave').hidden = false; $('cam').hidden = false;
-  if (!b.rehearsal) setTimeout(() => { if (S.open && S.bell === b) camSave(); }, 700);
+  camSave();
 }
 const fitLine = (x, t, w) => { if (x.measureText(t).width <= w) return t; while (t.length > 1 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; };
 function wrapLines(x, text, w, max) {
